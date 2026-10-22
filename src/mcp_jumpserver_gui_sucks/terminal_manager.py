@@ -527,6 +527,13 @@ class TerminalSessionManager:
                 command_completed = exit_status is not None
                 if command_completed:
                     session.finish_command()
+                clean_output_text = strip_exec_wrapper_noise(
+                    command_text, prompt=session.shell_prompt or ""
+                )
+                clean_stdout_text = strip_exec_wrapper_noise(
+                    command_without_markers if command_completed else stdout_text,
+                    prompt=session.shell_prompt or "",
+                )
                 result.update(
                     {
                         "command_completed": command_completed,
@@ -542,11 +549,8 @@ class TerminalSessionManager:
                         "dropped_output_bytes": transcript.dropped_output_bytes,
                         "buffer_gap": transcript.buffer_gap,
                         "dropped_event_count": transcript.dropped_event_count,
-                        "command_output_raw": command_raw,
-                        "command_output_text": command_text,
-                        "command_stdout_text": command_without_markers
-                        if command_completed
-                        else stdout_text,
+                        "command_output_text": clean_output_text,
+                        "command_stdout_text": clean_stdout_text,
                         "from_seq": transcript.from_seq,
                         "next_seq": transcript.next_seq,
                         **session.snapshot(),
@@ -1202,3 +1206,48 @@ def strip_pending_input_echoes(
         remaining_inputs.pop(0)
 
     return remaining_text, remaining_inputs
+
+
+_EXEC_WRAPPER_LINE_RE = re.compile(
+    r"(?:"
+    r"trap 'stty echo' EXIT INT TERM HUP"
+    r"|trap - EXIT INT TERM HUP"
+    r"|stty -echo"
+    r"|stty echo"
+    r"|status=\$\?"
+    r"|__MCP_JMS_COMMAND_START_[0-9a-f]+__"
+    r"|__MCP_JMS_IDENTITY_[0-9a-f]+__.*"
+    r"|__MCP_JMS_EXIT_STATUS_[0-9a-f]+__:\d+"
+    r"|WebSocket 已关闭"
+    r")"
+)
+
+
+def strip_exec_wrapper_noise(text: str, prompt: str = "") -> str:
+    """Drop MCP exec-wrapper echo lines from terminal output text.
+
+    Presentation-only: identity/exit-status markers have already been parsed
+    into structured fields upstream; this only compacts the returned text by
+    removing trap/stty wrapper lines, marker lines, bare prompt lines and
+    blank-line runs.
+    """
+    cleaned: list[str] = []
+    for line in text.splitlines():
+        candidate = line
+        if prompt:
+            tmp = line.lstrip()
+            while tmp.startswith(prompt):
+                tmp = tmp[len(prompt):].lstrip()
+            if not tmp.strip() or _EXEC_WRAPPER_LINE_RE.fullmatch(tmp.strip()):
+                candidate = tmp
+        stripped = candidate.strip()
+        if not stripped:
+            if cleaned and cleaned[-1].strip():
+                cleaned.append("")
+            continue
+        if _EXEC_WRAPPER_LINE_RE.fullmatch(stripped):
+            continue
+        cleaned.append(line)
+    while cleaned and not cleaned[-1].strip():
+        cleaned.pop()
+    return "\n".join(cleaned)
