@@ -689,7 +689,7 @@ async def resolve_terminal_target_payload(
 
     if not asset_candidates:
         asset_list_payload = await client.list_assets(
-            asset=asset_ref, limit=100, offset=0
+            asset=asset_ref, limit=500, offset=0
         )
         raw_asset_results = asset_list_payload.get("results")
         if not isinstance(raw_asset_results, list):
