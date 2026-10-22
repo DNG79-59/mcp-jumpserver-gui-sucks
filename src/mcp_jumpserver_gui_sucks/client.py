@@ -184,7 +184,7 @@ class JumpServerClient:
             "GET",
             "/api/v1/perms/users/self/assets/",
             params={
-                "asset": asset,
+                "search": asset,
                 "node": node,
                 "offset": offset,
                 "limit": limit,
