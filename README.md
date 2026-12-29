@@ -231,6 +231,10 @@ The current runtime reads these environment variables:
 - `MCP_JUMPSERVER_GUI_SUCKS_SFTP_IDLE_TIMEOUT_SECONDS`
 - `MCP_JUMPSERVER_GUI_SUCKS_SFTP_REAP_INTERVAL_SECONDS`
 - `MCP_JUMPSERVER_GUI_SUCKS_MAX_SFTP_SESSIONS`
+- `MCP_JUMPSERVER_GUI_SUCKS_PASSWORD` (optional; supplies the CLI login password without a TTY prompt)
+- `MCP_JUMPSERVER_GUI_SUCKS_USERNAME` (optional; defaults to `yandf` for automatic re-login)
+- `MCP_JUMPSERVER_GUI_SUCKS_COMPACT_OUTPUT` (default `1`; set `0` for raw tool responses)
+- `MCP_JUMPSERVER_GUI_SUCKS_STATUS_DETAIL` (set `1` for full `jms_status` diagnostics)
 
 The recommended minimum MCP config is usually:
 
@@ -240,6 +244,21 @@ The recommended minimum MCP config is usually:
 Environment and operating-system proxy discovery is disabled by default so private JumpServer
 hosts are contacted directly. Set `MCP_JUMPSERVER_GUI_SUCKS_USE_ENV_PROXY=true` only when the
 JumpServer deployment is intentionally reached through the configured system proxy.
+
+## Compact Output and Session Renewal
+
+Tool responses are compact by default: internal session bookkeeping, timestamps, UUIDs,
+startup transcripts, and verbose auth details are stripped, and `jms_status` returns only
+`authenticated`, `cookie_session_authenticated`, and `cookie_expires_in_hours`. Failures keep
+their diagnostic fields. Pass `verbose=true` to `jms_status` or set
+`MCP_JUMPSERVER_GUI_SUCKS_STATUS_DETAIL=1` for full diagnostics, or
+`MCP_JUMPSERVER_GUI_SUCKS_COMPACT_OUTPUT=0` to restore raw responses.
+
+When the persisted cookie-backed web session expires, tools raise
+`TerminalSessionRefreshRequiredError`. If `MCP_JUMPSERVER_GUI_SUCKS_PASSWORD` is set, the server
+re-logs in automatically and retries the failed call once; otherwise run the CLI `login` command
+with the user's password. Treat the password variable as a secret: it is visible to the MCP
+client configuration and to the agent runtime.
 
 ## PyPI Release Automation
 

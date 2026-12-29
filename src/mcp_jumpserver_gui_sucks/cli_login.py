@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import getpass
+import os
 import re
 import logging
 from dataclasses import dataclass, field
@@ -714,7 +715,9 @@ def run_cli_login(
     if not username.strip():
         raise ConfigError("Missing username. Provide --username for CLI login.")
 
-    password = getpass.getpass("Password: ")
+    password = os.getenv("MCP_JUMPSERVER_GUI_SUCKS_PASSWORD", "").strip()
+    if not password:
+        password = getpass.getpass("Password: ")
     if not password:
         raise LoginFlowError("Password input was empty.")
 

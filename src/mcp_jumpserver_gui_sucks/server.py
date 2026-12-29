@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Literal
 
 from .mcp_compat import create_mcp_server
+from .compact_output import install_compact_output
 from .service import (
     acquire_sftp_session_payload,
     acquire_terminal_session_payload,
@@ -87,10 +88,19 @@ mcp = create_mcp_server(
         "and jms_interrupt_terminal_session when a command needs to be stopped. "
         "Close managed shells with jms_close_terminal_session when the task is done. "
         "For file work, call jms_sftp_usage_guide, acquire one reusable SFTP session, "
-        "and preserve the explicit overwrite and deletion safety gates."
+        "and preserve the explicit overwrite and deletion safety gates. "
+        "Tool output is compact by default; jms_status(verbose=true) or "
+        "MCP_JUMPSERVER_GUI_SUCKS_STATUS_DETAIL=1 gives full diagnostics. "
+        "If the web session expires (cookie_session_authenticated false or "
+        "TerminalSessionRefreshRequiredError), call jms_refresh_terminal_auth "
+        "to renew it; this server auto-relogs in when "
+        "MCP_JUMPSERVER_GUI_SUCKS_PASSWORD is set, otherwise ask the user to "
+        "run the CLI login command with their password."
     ),
     lifespan=managed_session_lifespan,
 )
+
+install_compact_output(mcp)
 
 
 @mcp.tool()
@@ -100,8 +110,12 @@ def jms_paths() -> dict[str, Any]:
 
 
 @mcp.tool()
-async def jms_status() -> dict[str, Any]:
-    """Probe the local auth state and the current JumpServer session."""
+async def jms_status(verbose: bool = False) -> dict[str, Any]:
+    """Probe the local auth state and the current JumpServer session.
+
+    Compact by default: authenticated, cookie_session_authenticated, expiry.
+    Set verbose=true for full diagnostics (paths, auth modes, cookie details).
+    """
     return await build_status_payload()
 
 
@@ -250,7 +264,7 @@ async def jms_acquire_terminal_session(
 
 @mcp.tool()
 async def jms_refresh_terminal_auth(force: bool = False) -> dict[str, Any]:
-    """Refresh the persisted cookie-backed terminal session if it is still valid, or report that re-login is required."""
+    """Refresh the persisted cookie-backed terminal session, re-logging in with MCP_JUMPSERVER_GUI_SUCKS_PASSWORD when set, or report that re-login is required."""
     return await refresh_terminal_auth_payload(force=force)
 
 
